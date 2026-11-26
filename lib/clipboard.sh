@@ -125,16 +125,6 @@ do_copy() {
     cp "$TMP" "$cache_dir/last"
 }
 
-# clear_clipboard -- empty the clipboard through the same backends (Termux
-# retries every 1s). Leaves the paste cache alone. osc52 is skipped: an
-# empty OSC52 payload is terminal-dependent.
-clear_clipboard() {
-    CLIP_ENV="$(detect_env)"
-    [ "$CLIP_ENV" = "osc52" ] && return 0
-    local TMP=/dev/null
-    _copy_backend 0
-}
-
 # platform_label -- human-readable platform for the OK summary line
 platform_label() {
     case "$CLIP_ENV" in

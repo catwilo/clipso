@@ -64,11 +64,6 @@ if [ -f "$_prev_hash_file" ] && [ "$(cat "$_prev_hash_file")" = "$_run_hash" ]; 
 fi
 
 
-# Empty the clipboard now (retrying while Termux:API is down) so it stays
-# blank until the output of this run arrives. After the repeat guard: an
-# answer of "no" there must leave the previous payload in place.
-clear_clipboard
-
 _run_shell="$(command -v bash || echo /bin/sh)"
 _run_inner="$_run_shell $_run_script"
 

@@ -69,34 +69,3 @@ setup() { setup_env; }
     [ -n "$cp2" ]
     [ "$cp1" != "$cp2" ]
 }
-
-@test "clipso run: empties the clipboard before the command runs" {
-    printf 'old-content\n' > "$CLIPBOARD_FILE"
-    s="$BATS_TEST_TMPDIR/run.sh"
-    write_script "$s" 'printf "seen=[%s]\n" "$(cat "$CLIPBOARD_FILE")"'
-    run bash "$PTY_RUN" "$s" </dev/null
-    [ "$status" -eq 0 ]
-    [[ "$(cat "$CLIPBOARD_FILE")" == *'seen=[]'* ]]
-    [[ "$(cat "$CLIPBOARD_FILE")" != *'old-content'* ]]
-}
-
-@test "clipso run: clipboard clear retries when the API fails" {
-    cat > "$BIN/termux-clipboard-set" <<'FAKE'
-#!/usr/bin/env bash
-n=0
-[ -f "$ATTEMPTS_FILE" ] && n="$(cat "$ATTEMPTS_FILE")"
-n=$((n + 1))
-printf '%s' "$n" > "$ATTEMPTS_FILE"
-[ "$n" -ge 2 ] || exit 1
-cat > "$CLIPBOARD_FILE"
-FAKE
-    chmod +x "$BIN/termux-clipboard-set"
-    export ATTEMPTS_FILE="$BATS_TEST_TMPDIR/attempts"
-    printf 'old-content\n' > "$CLIPBOARD_FILE"
-    s="$BATS_TEST_TMPDIR/run.sh"
-    write_script "$s" 'printf "seen=[%s]\n" "$(cat "$CLIPBOARD_FILE")"'
-    run bash "$PTY_RUN" "$s" </dev/null
-    [ "$status" -eq 0 ]
-    [ "$(cat "$ATTEMPTS_FILE")" = "3" ]
-    [[ "$(cat "$CLIPBOARD_FILE")" == *'seen=[]'* ]]
-}
