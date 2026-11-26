@@ -27,11 +27,18 @@ detect_env() {
 
 copy_termux() {
     require_cmd termux-clipboard-set
-    if safe_timeout 5s termux-clipboard-set < "$TMP" 2>/dev/null; then
-        CLIP_BACKEND="Android clipboard"
-    else
-        die "termux-clipboard-set failed -- confirm Termux:API app is installed and running"
-    fi
+    local _old_int _warned=0
+    _old_int="$(trap -p INT)"
+    trap 'exit 130' INT
+    until safe_timeout 5s termux-clipboard-set < "$TMP" 2>/dev/null; do
+        if [ "$_warned" -eq 0 ]; then
+            warn "termux-clipboard-set failed -- retrying every 2s (Ctrl-C to abort)"
+            _warned=1
+        fi
+        sleep 2
+    done
+    if [ -n "$_old_int" ]; then eval "$_old_int"; else trap - INT; fi
+    CLIP_BACKEND="Android clipboard"
 }
 
 copy_wayland() {

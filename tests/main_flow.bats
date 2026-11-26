@@ -134,3 +134,23 @@ FAKE
     [ "$(cat "$NCLIP_ALIASES_FILE")" = "tx2" ]
     grep -q 'to-alias-payload-line' "$NCLIP_PAYLOAD_FILE"
 }
+
+@test "termux clipboard failure: retries until the API answers" {
+    cat > "$BIN/termux-clipboard-set" <<'FAKE'
+#!/usr/bin/env bash
+n=0
+[ -f "$ATTEMPTS_FILE" ] && n="$(cat "$ATTEMPTS_FILE")"
+n=$((n + 1))
+printf '%s' "$n" > "$ATTEMPTS_FILE"
+[ "$n" -ge 2 ] || exit 1
+cat > "$CLIPBOARD_FILE"
+FAKE
+    chmod +x "$BIN/termux-clipboard-set"
+    export ATTEMPTS_FILE="$BATS_TEST_TMPDIR/attempts"
+    src="$BATS_TEST_TMPDIR/retry.txt"
+    printf 'retry-line\n' > "$src"
+    run bash "$CLIPSO" "$src" </dev/null
+    [ "$status" -eq 0 ]
+    [ "$(cat "$ATTEMPTS_FILE")" = "2" ]
+    [[ "$(cat "$CLIPBOARD_FILE")" == *'retry-line'* ]]
+}
