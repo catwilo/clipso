@@ -8,6 +8,7 @@ CLIPSO_DIR="$(cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/.." && pwd)"
 
 source "$CLIPSO_DIR/lib/core.sh"
 source "$CLIPSO_DIR/lib/history.sh"
+source "$CLIPSO_DIR/lib/clipboard.sh"
 
 [ $# -eq 1 ] || die "clipso run requires exactly one argument: a script file"
 _run_script="$1"
@@ -62,6 +63,11 @@ if [ -f "$_prev_hash_file" ] && [ "$(cat "$_prev_hash_file")" = "$_run_hash" ]; 
     fi
 fi
 
+
+# Empty the clipboard now (retrying while Termux:API is down) so it stays
+# blank until the output of this run arrives. After the repeat guard: an
+# answer of "no" there must leave the previous payload in place.
+clear_clipboard
 
 _run_shell="$(command -v bash || echo /bin/sh)"
 _run_inner="$_run_shell $_run_script"

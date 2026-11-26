@@ -25,19 +25,25 @@ detect_env() {
     echo "osc52"
 }
 
-copy_termux() {
-    require_cmd termux-clipboard-set
-    local _old_int _warned=0
+# termux_set_retry <file> -- send <file> to the Android clipboard; on
+# failure retry every 1s until it works or Ctrl-C.
+termux_set_retry() {
+    local _src="$1" _old_int _warned=0
     _old_int="$(trap -p INT)"
     trap 'exit 130' INT
-    until safe_timeout 5s termux-clipboard-set < "$TMP" 2>/dev/null; do
+    until safe_timeout 5s termux-clipboard-set < "$_src" 2>/dev/null; do
         if [ "$_warned" -eq 0 ]; then
-            warn "termux-clipboard-set failed -- retrying every 2s (Ctrl-C to abort)"
+            warn "termux-clipboard-set failed -- retrying every 1s (Ctrl-C to abort)"
             _warned=1
         fi
-        sleep 2
+        sleep 1
     done
     if [ -n "$_old_int" ]; then eval "$_old_int"; else trap - INT; fi
+}
+
+copy_termux() {
+    require_cmd termux-clipboard-set
+    termux_set_retry "$TMP"
     CLIP_BACKEND="Android clipboard"
 }
 
@@ -97,8 +103,8 @@ copy_osc52() {
     CLIP_BACKEND="OSC52"
 }
 
-# do_copy <bytes> -- send $TMP to the clipboard; also cache for paste-back.
-do_copy() {
+# _copy_backend <bytes> -- send $TMP to the backend of $CLIP_ENV (no cache).
+_copy_backend() {
     local bytes="${1:-0}"
     case "$CLIP_ENV" in
         termux)  copy_termux  ;;
@@ -108,9 +114,25 @@ do_copy() {
         osc52)   copy_osc52 "$bytes" ;;
         *)       die "unrecognized clipboard environment: $CLIP_ENV" ;;
     esac
+}
+
+# do_copy <bytes> -- send $TMP to the clipboard; also cache for paste-back.
+do_copy() {
+    local bytes="${1:-0}"
+    _copy_backend "$bytes"
     local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/clipso"
     mkdir -p "$cache_dir"
     cp "$TMP" "$cache_dir/last"
+}
+
+# clear_clipboard -- empty the clipboard through the same backends (Termux
+# retries every 1s). Leaves the paste cache alone. osc52 is skipped: an
+# empty OSC52 payload is terminal-dependent.
+clear_clipboard() {
+    CLIP_ENV="$(detect_env)"
+    [ "$CLIP_ENV" = "osc52" ] && return 0
+    local TMP=/dev/null
+    _copy_backend 0
 }
 
 # platform_label -- human-readable platform for the OK summary line
