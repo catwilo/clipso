@@ -217,7 +217,6 @@ BD=$'\033[1;2m' DIM=$'\033[2m'
 
 if [ -n "${CLIPSO_TO:-}" ]; then
     if [ "${CLIPSO_STRIP_ANSI:-1}" = "1" ]; then
-        _stripped="$TMP.strip"
         strip_control "$TMP"
         BYTES="$(wc -c < "$TMP" | tr -d ' ')"
     fi
@@ -227,7 +226,6 @@ if [ -n "${CLIPSO_TO:-}" ]; then
     ok "${CYAN}[${node_alias}]${RESET} > [${remotes_rendered}]  --  ${BD}${src_label}${RESET}  --  ${DIM}${lines} lines - ${size}${RESET}"
 else
     if [ "${CLIPSO_STRIP_ANSI:-1}" = "1" ]; then
-        _stripped="$TMP.strip"
         strip_control "$TMP"
         BYTES="$(wc -c < "$TMP" | tr -d ' ')"
     fi
