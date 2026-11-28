@@ -3,16 +3,16 @@
 
 usage() {
     cat <<'USAGE'
-clipso -- copy local files, remote files, or stdin to clipboard
+clipso -- copy local files or stdin to clipboard
 
 usage:
   clipso <file>                     copy a local file
-  clipso user@host:/path/file        copy a remote file over SSH
-  clipso -p <port> user@host:/file   remote with a custom SSH port
   clipso -                           read stdin
   echo hello | clipso               read piped stdin
   clipso --paste / -P               paste from mesh clipboard cache
   clipso --to <alias>               one-shot send to remote clipboard
+
+remote files: use 'nya clip get <alias>:/path' (nya owns the mesh transport).
 
 remote target management:
   clipso target set <alias>          persist default remote target
@@ -25,6 +25,6 @@ config (in ~/.config/clipso/config):
   CLIPSO_NUMBERS=0      disable line numbers in tty display
 
 flags:
-  --toggle-numbers   toggle line numbers on/off  -p <port>  SSH port
+  --toggle-numbers   toggle line numbers on/off
 USAGE
 }

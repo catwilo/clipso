@@ -31,13 +31,9 @@ case "${1:-}" in
     target)       shift; cmd_target "$@" ;;
     reset)        cmd_reset ;;
     --toggle-numbers) cmd_toggle_numbers ;;
-    --help)       set -- -h "${@:2}" ;;
+    --help|-h)    usage; exit 0 ;;
 esac
-
 # ── --to (one-shot remote) ──────────────────────────────────────────────────
-# MUST run before `getopts`: getopts sees the leading `--` as end-of-options,
-# consumes it, and leaves `to` as a positional arg -- the --to branch would
-# never fire. Parsing it here keeps the flag usable.
 CLIPSO_TO_EXPLICIT=0
 if [ "${1:-}" = "--to" ]; then
     [ -n "${2:-}" ] || die "--to requires an alias"
@@ -46,20 +42,7 @@ if [ "${1:-}" = "--to" ]; then
     shift 2
 fi
 
-# ── flags ────────────────────────────────────────────────────────────────────
-SSH_PORT=22
-while getopts ":p:h" opt; do
-    case "$opt" in
-        p) SSH_PORT="$OPTARG" ;;
-        h) usage; exit 0 ;;
-        :) die "option -p requires a port number" ;;
-        *) die "unknown option: -$OPTARG" ;;
-    esac
-done
-shift $((OPTIND - 1))
-
 TARGET="${1:-}"
-
 # ── nesting guard (pty-run -> clipso -> clipso) ─────────────────────────────
 if [ "${CLIPSO_NESTED:-0}" = "1" ]; then
     TMP="$(mktemp "${TMPDIR:-/tmp}/clipso.XXXXXX")"

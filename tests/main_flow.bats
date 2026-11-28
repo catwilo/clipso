@@ -69,40 +69,6 @@ setup() { setup_env; }
     [[ "$(cat "$CLIPBOARD_FILE")" == *'line 3500'* ]]
 }
 
-@test "clipso user@host:/path reads a remote file via ssh" {
-    # Fake ssh: last arg is the remote command ("cat <path>"). Emit content.
-    cat > "$BIN/ssh" <<'FAKE'
-#!/usr/bin/env bash
-for last; do :; done
-case "$last" in
-    "cat "*) printf 'remote-line-1\nremote-line-2\n'; exit 0 ;;
-esac
-exit 1
-FAKE
-    chmod +x "$BIN/ssh"
-
-    run bash "$CLIPSO" "u@remote.invalid:/etc/hosts" </dev/null
-    [ "$status" -eq 0 ]
-    grep -q 'remote-line-1' "$CLIPBOARD_FILE"
-    grep -q 'remote-line-2' "$CLIPBOARD_FILE"
-}
-
-@test "clipso user@host:/path ssh failure: dies with actionable message" {
-    cat > "$BIN/ssh" <<'FAKE'
-#!/usr/bin/env bash
-printf 'fake ssh: permission denied\n' >&2
-exit 255
-FAKE
-    chmod +x "$BIN/ssh"
-
-    # warn() writes to /dev/tty (not captured by BATS run); die() writes to
-    # stderr (captured). Assert only on what BATS can observe here: status
-    # and the die() message.
-    run bash "$CLIPSO" "u@remote.invalid:/etc/hosts" </dev/null
-    [ "$status" -ne 0 ]
-    [[ "$output" == *'failed to read remote file'* ]]
-}
-
 @test "clipso --to <alias> <file> sends the payload via nya clip send" {
     cat > "$BIN/nya" <<'FAKE'
 #!/usr/bin/env bash
