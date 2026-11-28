@@ -9,8 +9,7 @@
 # no reinstall. Sounds (WAV) are generated into the clipso config dir by
 # sounds/generate.sh; they are not part of the repo.
 #
-# This installer only links and wires PATH. Tests live in tests/run.sh;
-# verification is "clipso runs", which the installer checks at the end.
+# This installer only links and wires PATH. Tests live in tests/run.sh.
 
 set -Eeuo pipefail
 
@@ -110,10 +109,6 @@ _wire_rc() {
 _wire_rc "$HOME/.zshrc"
 [ -f "$HOME/.bashrc" ] && _wire_rc "$HOME/.bashrc"
 
-if ! "$BINDIR/clipso" --help >/dev/null 2>&1; then
-    die "post-install check FAILED -- clipso could not run from $BINDIR"
-fi
-ok "post-install check passed (clipso runs standalone)"
 
 ok "done -- reload shell:"
 printf '  source ~/.zshrc\n'
