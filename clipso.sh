@@ -21,6 +21,8 @@ source "$CLIPSO_DIR/lib/clipboard.sh"
 source "$CLIPSO_DIR/lib/remote.sh"
 source "$CLIPSO_DIR/lib/paginate.sh"
 source "$CLIPSO_DIR/lib/history.sh"
+source "$CLIPSO_DIR/lib/usage.sh"
+source "$CLIPSO_DIR/lib/commands.sh"
 
 # play-confirm.sh — mandatory dependency (confirmation sound)
 [ -f "$CLIPSO_DIR/play-confirm.sh" ] || die "missing dependency: play-confirm.sh"
@@ -35,70 +37,15 @@ if [ "${1:-}" = "--repeat" ]; then
 fi
 
 case "${1:-}" in
-    --paste|-P)
-        _cache="${XDG_CACHE_HOME:-$HOME/.cache}/clipso/last"
-        [ -f "$_cache" ] || die "no clipboard cache found -- nothing copied yet via clipso"
-        cat "$_cache"; exit 0 ;;
-
-    show)         history_show "${2:-}"; exit 0 ;;
-    send-payload) history_send_payload "${2:-}"; exit 0 ;;
-    history)      history_list "${2:-}"; exit 0 ;;
-
-    target)
-        sub="${2:-status}"
-        case "$sub" in
-            set)
-                [ -n "${3:-}" ] || die "target set requires an alias"
-                cfg_write CLIPSO_TO "$3"; cfg_write CLIPSO_ENABLED 1
-                ok "target set to: $3 (enabled)"; exit 0 ;;
-            off)  cfg_write CLIPSO_ENABLED 0; ok "remote send disabled (alias preserved)"; exit 0 ;;
-            on)   cfg_write CLIPSO_ENABLED 1; ok "remote send enabled"; exit 0 ;;
-            status)
-                if [ -z "${CLIPSO_TO:-}" ]; then ok "target: (none)"
-                elif [ "$CLIPSO_ENABLED" = "0" ]; then ok "target: ${CLIPSO_TO}  (disabled)"
-                else ok "target: ${CLIPSO_TO}  (enabled)"; fi
-                exit 0 ;;
-            *) die "unknown target subcommand: $sub" ;;
-        esac ;;
-
-    reset)
-        printf '\033[?1049l\033[?25h'
-        stty sane 2>/dev/null || true
-        command -v tput >/dev/null 2>&1 && tput rmcup 2>/dev/null || true
-        # Disarm the repeat guard: drop last-run state (hash, cmd, output).
-        # history/<hash>.{cmd,out} is preserved -- it is the record, not state.
-        _state_dir="${XDG_CACHE_HOME:-$HOME/.cache}/pty-run"
-        rm -f "$_state_dir/last_cmd.sha256" "$_state_dir/last_cmd" "$_state_dir/last_output"
-        rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/clipso/sounds/.last"
-        # Sweep orphan temp files from interrupted runs. Only files older than
-        # 1 hour are touched -- a live clipso run in a parent shell keeps its
-        # own log for seconds, and must never be deleted from under it.
-        _swept=0
-        for _f in $(find "${TMPDIR:-/tmp}" -maxdepth 1 -mmin +5 \
-                     \( -name 'clipso.??????' \
-                     -o -name 'clipso-err.??????' \
-                     -o -name 'clipso-run-log.??????' \
-                     -o -name 'clipso-run-prepend.??????' \
-                     -o -name 'clipso-cmd.??????' \
-                     -o -name 'clipso-priv.??????' \
-                     -o -name 'clipso-rc.??????' \
-                     -o -name 'clipso-kb.??????' \) 2>/dev/null); do
-            rm -f "$_f" && _swept=$((_swept + 1))
-        done
-        ok "reset: guard disarmed, ${_swept} orphan temp file(s) swept (history/ preserved)"
-        exit 0 ;;
-
-    run)  shift
-        [ $# -eq 1 ] || die "clipso run requires exactly one script file"
-        exec bash "$CLIPSO_DIR/lib/pty_run.sh" "$@" ;;
-
-    --toggle-numbers)
-        if [ "$CLIPSO_NUMBERS" = "1" ]; then CLIPSO_NUMBERS=0; msg="line numbers OFF"
-        else CLIPSO_NUMBERS=1; msg="line numbers ON"; fi
-        cfg_write CLIPSO_NUMBERS "$CLIPSO_NUMBERS"
-        ok "saved: $msg ($CLIPSO_CFG)"; exit 0 ;;
-
-    --help) set -- -h "${@:2}" ;;
+    --paste|-P)   cmd_paste ;;
+    show)         cmd_show "${2:-}" ;;
+    send-payload) cmd_send_payload "${2:-}" ;;
+    history)      cmd_history "${2:-}" ;;
+    target)       shift; cmd_target "$@" ;;
+    reset)        cmd_reset ;;
+    run)          shift; cmd_run "$@" ;;
+    --toggle-numbers) cmd_toggle_numbers ;;
+    --help)       set -- -h "${@:2}" ;;
 esac
 
 # ── --to (one-shot remote) ──────────────────────────────────────────────────
@@ -118,37 +65,7 @@ SSH_PORT=22
 while getopts ":p:h" opt; do
     case "$opt" in
         p) SSH_PORT="$OPTARG" ;;
-        h)
-            cat <<'USAGE'
-clipso -- copy local files, remote files, or stdin to clipboard
-
-usage:
-  clipso <file>                     copy a local file
-  clipso user@host:/path/file        copy a remote file over SSH
-  clipso -p <port> user@host:/file   remote with a custom SSH port
-  clipso -                           read stdin
-  echo hello | clipso               read piped stdin
-  clipso --paste / -P               paste from mesh clipboard cache
-  clipso show <hash>                show command + output for a recorded hash
-  clipso history [N]                list the N most recent recorded runs (default 20)
-  clipso --to <alias>               one-shot send to remote clipboard
-
-remote target management:
-  clipso target set <alias>          persist default remote target
-  clipso target off                  disable remote send (alias preserved)
-  clipso target on                   re-enable remote send
-  clipso target status               show current target config
-
-config (in ~/.config/clipso/config):
-  CLIPSO_STRIP_ANSI=0   preserve ANSI in clipboard payload (default 1: strip for paste)
-  CLIPSO_NUMBERS=0      disable line numbers in tty display
-  CLIPSO_PRIVACY=0      disable sensitive-content warnings
-
-flags:
-  --toggle-numbers   toggle line numbers on/off  -p <port>  SSH port
-  --repeat           internal: repeat-guard replay (used by pty_run.sh)
-USAGE
-            exit 0 ;;
+        h) usage; exit 0 ;;
         :) die "option -p requires a port number" ;;
         *) die "unknown option: -$OPTARG" ;;
     esac
