@@ -59,14 +59,15 @@ setup() { setup_env; }
     [[ "$output" == *'--to requires an alias'* ]]
 }
 
-@test "paginate: payload over PAGER_LIMIT enters the pager path" {
-    # A single long line just past PAGER_LIMIT (900 KB). Few lines so the
-    # test itself does not flood the terminal; the paginate path is taken
-    # before display_payload, so no display output is produced at all.
+@test "large payload: copies normally and warns once with line count" {
     big="$BATS_TEST_TMPDIR/big.txt"
-    awk 'BEGIN { printf "%*s\n", 950000, "" }' > "$big"
+    awk 'BEGIN { for (i=1;i<=3500;i++) print "line " i }' > "$big"
+    export CLIPSO_TTY_FILE="$BATS_TEST_TMPDIR/tty-out"
     run bash "$CLIPSO" "$big" </dev/null
     [ "$status" -eq 0 ]
+    grep -q 'payload is large: 3500 lines' "$CLIPSO_TTY_FILE"
+    [ -s "$CLIPBOARD_FILE" ]
+    [[ "$(cat "$CLIPBOARD_FILE")" == *'line 3500'* ]]
 }
 
 @test "clipso user@host:/path reads a remote file via ssh" {

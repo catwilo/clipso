@@ -18,7 +18,6 @@ source "$CLIPSO_DIR/lib/config.sh"
 source "$CLIPSO_DIR/lib/input.sh"
 source "$CLIPSO_DIR/lib/clipboard.sh"
 source "$CLIPSO_DIR/lib/remote.sh"
-source "$CLIPSO_DIR/lib/paginate.sh"
 source "$CLIPSO_DIR/lib/history.sh"
 source "$CLIPSO_DIR/lib/usage.sh"
 source "$CLIPSO_DIR/lib/commands.sh"
@@ -93,24 +92,17 @@ trap 'rm -f "$TMP" "$TMPERR"' EXIT INT TERM
 input_read "$TARGET" "$TMP"
 [ -s "$TMP" ] || printf "VOID" > "$TMP"
 
-BYTES="$(wc -c < "$TMP" | tr -d " ")"
-
-MAX_BYTES=$((10 * 1024 * 1024))
-PAGER_LIMIT=$((900 * 1024))
-(( BYTES > MAX_BYTES )) && die "payload too large: ${BYTES} bytes (limit: 10 MB)"
-
+BYTES="$(wc -c < "$TMP" | tr -d ' ')"
 CLIP_ENV="$(detect_env)"
 
-if (( BYTES > PAGER_LIMIT )); then
-    paginate
-    exit 0
+if [ "$(wc -l < "$TMP" | tr -d ' ')" -gt 3000 ]; then
+    warn "payload is large: $(wc -l < "$TMP" | tr -d ' ') lines, ${BYTES} bytes -- copied as-is"
 fi
-# Display + summary
 
+# Display + summary
 printf "\n"
 display_payload "$TMP" "$CLIPSO_NUMBERS"
 printf "\n"
-
 lines="$(wc -l < "$TMP" | tr -d ' ')"
 size="$(fmt_size "$BYTES")"
 if [ "${IS_STDIN:-false}" = "true" ] || [ -z "${TARGET:-}" ]; then
