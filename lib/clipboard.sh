@@ -47,30 +47,27 @@ copy_termux() {
     CLIP_BACKEND="Android clipboard"
 }
 
-copy_wayland() {
-    require_cmd wl-copy
-    if safe_timeout 5s wl-copy < "$TMP" 2>/dev/null; then
-        CLIP_BACKEND="Wayland clipboard"
+_copy_or_fallback() {
+    local label="$1" cmd="$2"
+    if safe_timeout 5s $cmd < "$TMP" 2>/dev/null; then
+        CLIP_BACKEND="$label"
     else
         if [ -z "${SSH_CONNECTION:-}${SSH_TTY:-}" ]; then
-            warn "wl-copy failed -- falling back to OSC52"
+            warn "${cmd%% *} failed -- falling back to OSC52"
             copy_osc52
         fi
     fi
+}
+
+copy_wayland() {
+    require_cmd wl-copy
+    _copy_or_fallback "Wayland clipboard" "wl-copy"
 }
 
 copy_x11() {
     require_cmd xclip
-    if safe_timeout 5s xclip -selection clipboard < "$TMP" 2>/dev/null; then
-        CLIP_BACKEND="X11 clipboard"
-    else
-        if [ -z "${SSH_CONNECTION:-}${SSH_TTY:-}" ]; then
-            warn "xclip failed -- falling back to OSC52"
-            copy_osc52
-        fi
-    fi
+    _copy_or_fallback "X11 clipboard" "xclip -selection clipboard"
 }
-
 copy_pbcopy() {
     if safe_timeout 5s pbcopy < "$TMP" 2>/dev/null; then
         CLIP_BACKEND="macOS pbcopy"
@@ -127,17 +124,17 @@ do_copy() {
 
 # platform_label -- human-readable platform for the OK summary line
 platform_label() {
-    case "$CLIP_ENV" in
-        termux)  echo "Termux" ;;
-        wayland) echo "Debian" ;;
-        x11)     echo "Debian" ;;
-        pbcopy)  echo "Mac"    ;;
-        osc52)
-            case "$(uname -s 2>/dev/null)" in
-                Darwin) echo "Mac"   ;;
-                Linux)  echo "Linux" ;;
-                *)      echo "local" ;;
-            esac ;;
-        *) echo "local" ;;
+    if [ -r /etc/os-release ]; then
+        local id
+        id="$(sed -n 's/^ID=//p' /etc/os-release | tr -d '"' | head -n1)"
+        case "$id" in
+            debian|ubuntu|linuxmint|pop) printf '%s\n' "Debian"; return 0 ;;
+            arch|manjaro|endeavouros)     printf '%s\n' "Arch";   return 0 ;;
+        esac
+    fi
+    case "$(uname -s 2>/dev/null)" in
+        Darwin) printf '%s\n' "Mac"   ;;
+        Linux)  printf '%s\n' "Linux" ;;
+        *)      printf '%s\n' "local" ;;
     esac
 }

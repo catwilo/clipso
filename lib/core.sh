@@ -73,8 +73,7 @@ strip_display() {
 # codes. Used on the payload that reaches the clipboard: no ANSI, no OSC,
 # no CPR, nothing weird for the pasted text.
 strip_control() {
-    strip_display "$1"
-    sed -i 's/\x1b\[[0-9;]*m//g' "$1"
+    sed -i 's/\x1b\[[0-9;]*[GKHFABCDJsu]//g; s/\x1b\[?[0-9;]*[hl]//g; s/\x1b\][^\x07\x1b]*\x07//g; s/\x1b\][^\x07\x1b]*\x1b\\//g; s/\x1b\[[0-9;]*R//g; s/\x1b\[[0-9;]*m//g' "$1"
 }
 
 # display_payload <file> <nums 0|1> -- paint the payload to the tty.
