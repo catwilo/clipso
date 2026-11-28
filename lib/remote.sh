@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# remote.sh -- one-shot clipboard push to remote aliases (nclip-send).
+# remote.sh -- one-shot clipboard push to remote aliases over TCP (nc).
 # Uses env: CLIPSO_TO, CLIPSO_ENABLED, CLIPSO_TO_EXPLICIT, TMP.
 
 _should_send_remote() {
@@ -9,31 +9,29 @@ _should_send_remote() {
     return 0
 }
 
+# remote_tcp_port -- TCP port of the remote listener (nya clip serve).
+remote_tcp_port() {
+    printf '%s\n' "${CLIPSO_TCP_PORT:-9988}"
+}
+
+# _remote_clean <src> <dst> -- copy src to dst keeping printable + tab.
+_remote_clean() {
+    LC_ALL=C sed 's/[^[:print:]\t]//g' "$1" > "$2"
+}
+
 send_to_remotes() {
     _should_send_remote || return 0
-    [ -n "${CLIPSO_TO:-}" ] || return 0
-    local nclip="${NOEMAP_BASE:-$HOME/unix-toolkit-tools/noemap}/bin/nclip-send"
-    [ -x "$nclip" ] || return 0
-    local to_alias snap
+    local to_alias snap port
+    port="$(remote_tcp_port)"
     for to_alias in $(printf '%s' "$CLIPSO_TO" | tr ',' ' '); do
         snap="$(mktemp "${TMPDIR:-/tmp}/clipso-snap.XXXXXX")"
-        cp "$TMP" "$snap"
-        LC_ALL=C sed 's/[^[:print:]\t]//g' "$snap" > "${snap}.clean" && mv "${snap}.clean" "$snap" || true
-        ( "$nclip" "$to_alias" < "$snap" >/dev/null 2>&1; rm -f "$snap" ) &
+        _remote_clean "$TMP" "${snap}.clean" && mv "${snap}.clean" "$snap" || continue
+        ( nc -w5 "$to_alias" "$port" < "$snap" >/dev/null 2>&1; rm -f "$snap" ) &
     done
     return 0
 }
 
-# remote_targets_rendered -- colored "a - b" list for the summary line
+# remote_targets_rendered -- comma-joined alias list for the summary line
 remote_targets_rendered() {
-    local db="${NOEMAP_BASE:-$HOME/unix-toolkit-tools/noemap}/state/devices.db"
-    local out="" r
-    for r in $(printf '%s' "$CLIPSO_TO" | tr ',' ' '); do
-        if [ -f "$db" ] && awk -F'|' -v a="$r" '$1==a{found=1}END{exit !found}' "$db" 2>/dev/null; then
-            out="${out:+$out - }${CYAN}${r}${RESET}"
-        else
-            out="${out:+$out - }${RED}${r}${RESET}"
-        fi
-    done
-    printf '%s' "$out"
+    printf '%s' "$(printf '%s' "$CLIPSO_TO" | tr ',' ' ' | sed 's/ / - /g')"
 }

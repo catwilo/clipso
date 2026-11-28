@@ -103,36 +103,36 @@ FAKE
     [[ "$output" == *'failed to read remote file'* ]]
 }
 
-@test "clipso --to <alias> <file> sends the payload via nclip-send" {
-    export NOEMAP_BASE="$BATS_TEST_TMPDIR/noemap"
-    mkdir -p "$NOEMAP_BASE/bin" "$NOEMAP_BASE/state"
-    cat > "$NOEMAP_BASE/bin/nclip-send" <<'FAKE'
+@test "clipso --to <alias> <file> sends the payload via nc to the alias port" {
+    # Fake nc: last two args are host and port. Read stdin, record it.
+    cat > "$BIN/nc" <<'FAKE'
 #!/usr/bin/env bash
-printf '%s\n' "$1" >> "$NCLIP_ALIASES_FILE"
-cat >> "$NCLIP_PAYLOAD_FILE"
+host=""; port=""
+for a; do host="$port"; port="$a"; done
+printf '%s\n' "$host $port" >> "$NC_CALLS_FILE"
+cat >> "$NC_PAYLOAD_FILE"
 FAKE
-    chmod +x "$NOEMAP_BASE/bin/nclip-send"
-    export NCLIP_ALIASES_FILE="$BATS_TEST_TMPDIR/nclip-aliases"
-    export NCLIP_PAYLOAD_FILE="$BATS_TEST_TMPDIR/nclip-payload"
-    : > "$NCLIP_ALIASES_FILE"
-    : > "$NCLIP_PAYLOAD_FILE"
-    printf 'tx2|x\n' > "$NOEMAP_BASE/state/devices.db"
+    chmod +x "$BIN/nc"
+    export NC_CALLS_FILE="$BATS_TEST_TMPDIR/nc-calls"
+    export NC_PAYLOAD_FILE="$BATS_TEST_TMPDIR/nc-payload"
+    : > "$NC_CALLS_FILE"
+    : > "$NC_PAYLOAD_FILE"
 
     src="$BATS_TEST_TMPDIR/to-src.txt"
     printf 'to-alias-payload-line\n' > "$src"
 
-    run bash "$CLIPSO" --to tx2 "$src" </dev/null
+    run bash "$CLIPSO" --to remote.invalid "$src" </dev/null
     [ "$status" -eq 0 ]
 
-    # send_to_remotes forks nclip-send in the background; poll briefly.
+    # send_to_remotes forks nc in the background; poll briefly.
     i=0
-    while [ $i -lt 30 ] && [ ! -s "$NCLIP_ALIASES_FILE" ]; do
+    while [ $i -lt 30 ] && [ ! -s "$NC_CALLS_FILE" ]; do
         sleep 0.1
         i=$((i+1))
     done
 
-    [ "$(cat "$NCLIP_ALIASES_FILE")" = "tx2" ]
-    grep -q 'to-alias-payload-line' "$NCLIP_PAYLOAD_FILE"
+    [ "$(cat "$NC_CALLS_FILE")" = "remote.invalid 9988" ]
+    grep -q 'to-alias-payload-line' "$NC_PAYLOAD_FILE"
 }
 
 @test "termux clipboard failure: retries until the API answers" {

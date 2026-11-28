@@ -38,8 +38,6 @@ Headless servers use OSC52 only.
 - `NO_COLOR` — disable colored output (also auto-disabled when stderr
   is not a TTY).
 - `TMUX` / `STY` — detected automatically for OSC52 passthrough.
-- `CLIP_FORWARD_SOCK` — override the pbcopy-forward socket path
-  (default: `~/.local/share/noemap/clip.sock`).
 
 ## Repeat guard
 
