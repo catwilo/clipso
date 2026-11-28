@@ -20,7 +20,7 @@ fi
 TESTS_DIR="$(cd "$(dirname "$0")" && pwd)"
 BATS="${BATS:-$(command -v bats 2>/dev/null || true)}"
 [ -n "$BATS" ] && [ -x "$BATS" ] || {
-    printf '[ERROR] bats not found in PATH (run: bash install.sh test)\n' >&2
+    printf '[ERROR] bats not found in PATH (run: bash tests/run.sh)\n' >&2
     exit 1
 }
 
