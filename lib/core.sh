@@ -77,6 +77,19 @@ strip_control() {
     sed -i 's/\x1b\[[0-9;]*m//g' "$1"
 }
 
+# display_payload <file> <nums 0|1> -- paint the payload to the tty.
+# Numbered with cyan gutter when nums=1; plain otherwise.
+display_payload() {
+    local src="$1" nums="${2:-1}"
+    local tty
+    tty="$(_tty_path)"
+    if [ "$nums" = "1" ]; then
+        awk -v c="$CYAN" -v r="$RESET" '{printf "%s%4d%s  %s\n",c,NR,r,$0}' "$src" > "$tty"
+    else
+        cat "$src" > "$tty"
+    fi
+}
+
 # node_alias_local -- alias of this node, read from nina's offline cache.
 # Pure file read: no subprocess, no nina invocation. Prints "?" when the
 # cache is absent or empty so the header never lies about which node ran.

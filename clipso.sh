@@ -16,7 +16,6 @@ fi
 source "$CLIPSO_DIR/lib/core.sh"
 source "$CLIPSO_DIR/lib/config.sh"
 source "$CLIPSO_DIR/lib/input.sh"
-source "$CLIPSO_DIR/lib/privacy.sh"
 source "$CLIPSO_DIR/lib/clipboard.sh"
 source "$CLIPSO_DIR/lib/remote.sh"
 source "$CLIPSO_DIR/lib/paginate.sh"
@@ -88,15 +87,14 @@ export CLIPSO_NESTED=1
 # ── tmp files ────────────────────────────────────────────────────────────────
 TMP="$(mktemp "${TMPDIR:-/tmp}/clipso.XXXXXX")"
 TMPERR="$(mktemp "${TMPDIR:-/tmp}/clipso-err.XXXXXX")"
-trap 'rm -f "$TMP" "$TMPERR"; [ -n "${PRIVACY_INFO_FILE:-}" ] && rm -f "$PRIVACY_INFO_FILE"' EXIT INT TERM
+trap 'rm -f "$TMP" "$TMPERR"' EXIT INT TERM
 
-# ── main flow ───────────────────────────────────────────────────────────────
+# -- main flow ---------------------------------------------------------------
 input_read "$TARGET" "$TMP"
 [ -s "$TMP" ] || printf "VOID" > "$TMP"
 
-privacy_scan "$TMP"
+BYTES="$(wc -c < "$TMP" | tr -d " ")"
 
-BYTES="$(wc -c < "$TMP" | tr -d ' ')"
 MAX_BYTES=$((10 * 1024 * 1024))
 PAGER_LIMIT=$((900 * 1024))
 (( BYTES > MAX_BYTES )) && die "payload too large: ${BYTES} bytes (limit: 10 MB)"
@@ -107,12 +105,11 @@ if (( BYTES > PAGER_LIMIT )); then
     paginate
     exit 0
 fi
-
 # Display + summary
+
 printf "\n"
-privacy_display "$TMP" "$CLIPSO_NUMBERS"
+display_payload "$TMP" "$CLIPSO_NUMBERS"
 printf "\n"
-[ "${PRIVACY_HITS:-0}" -gt 0 ] && warn "privacy: ${PRIVACY_HITS} line(s) detected -- see red above"
 
 lines="$(wc -l < "$TMP" | tr -d ' ')"
 size="$(fmt_size "$BYTES")"

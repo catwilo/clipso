@@ -81,7 +81,7 @@ SCRIPT
         && skip "SGR must NOT be in history (clipboard-clean)" || true
     # The file that keeps SGR is _run_log before clipboard strip -- check that
     # the run took the display path: the payload passed to clipso.sh kept SGR.
-    # We assert via privacy_display's source of truth: _run_log is gone after
+    # We assert via display_payload's source of truth: _run_log is gone after
     # EXIT; instead assert the invariant at the source: strip_display exists
     # and strip_control calls it.
     grep -q '^strip_display()' "$REPO/lib/core.sh"

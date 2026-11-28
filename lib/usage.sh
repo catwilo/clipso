@@ -25,7 +25,6 @@ remote target management:
 config (in ~/.config/clipso/config):
   CLIPSO_STRIP_ANSI=0   preserve ANSI in clipboard payload (default 1: strip for paste)
   CLIPSO_NUMBERS=0      disable line numbers in tty display
-  CLIPSO_PRIVACY=0      disable sensitive-content warnings
 
 flags:
   --toggle-numbers   toggle line numbers on/off  -p <port>  SSH port

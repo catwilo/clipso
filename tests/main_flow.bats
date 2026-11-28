@@ -62,7 +62,7 @@ setup() { setup_env; }
 @test "paginate: payload over PAGER_LIMIT enters the pager path" {
     # A single long line just past PAGER_LIMIT (900 KB). Few lines so the
     # test itself does not flood the terminal; the paginate path is taken
-    # before privacy_display, so no display output is produced at all.
+    # before display_payload, so no display output is produced at all.
     big="$BATS_TEST_TMPDIR/big.txt"
     awk 'BEGIN { printf "%*s\n", 950000, "" }' > "$big"
     run bash "$CLIPSO" "$big" </dev/null
