@@ -18,7 +18,6 @@ source "$CLIPSO_DIR/lib/config.sh"
 source "$CLIPSO_DIR/lib/input.sh"
 source "$CLIPSO_DIR/lib/clipboard.sh"
 source "$CLIPSO_DIR/lib/remote.sh"
-source "$CLIPSO_DIR/lib/history.sh"
 source "$CLIPSO_DIR/lib/usage.sh"
 source "$CLIPSO_DIR/lib/commands.sh"
 
@@ -27,21 +26,10 @@ source "$CLIPSO_DIR/lib/commands.sh"
 source "$CLIPSO_DIR/play-confirm.sh"
 
 # ── subcommands ──────────────────────────────────────────────────────────────
-# ── repeat mode flag (used by pty_run.sh when a command repeats) ─────────────
-CLIPSO_REPEAT_MODE=0
-if [ "${1:-}" = "--repeat" ]; then
-    CLIPSO_REPEAT_MODE=1
-    shift
-fi
-
 case "${1:-}" in
     --paste|-P)   cmd_paste ;;
-    show)         cmd_show "${2:-}" ;;
-    send-payload) cmd_send_payload "${2:-}" ;;
-    history)      cmd_history "${2:-}" ;;
     target)       shift; cmd_target "$@" ;;
     reset)        cmd_reset ;;
-    run)          shift; cmd_run "$@" ;;
     --toggle-numbers) cmd_toggle_numbers ;;
     --help)       set -- -h "${@:2}" ;;
 esac
@@ -126,8 +114,4 @@ if [ -n "${CLIPSO_TO:-}" ]; then
 else
     ok "${CYAN}[${node_alias}]${RESET}  --  ${BD}${src_label}${RESET}  --  ${DIM}${lines} lines - ${size}${RESET}"
 fi
-if [ "$CLIPSO_REPEAT_MODE" = "1" ]; then
-    _play_special repeated
-else
-    _play_confirm
-fi
+_play_confirm

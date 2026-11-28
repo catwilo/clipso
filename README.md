@@ -23,8 +23,8 @@ To preserve native command output and still copy it:
 
     { some-cmd; } 2>&1 | tee /dev/tty | clipso
 
-Payload limit is 10 MB. Payloads over 900 KB are split into chunks
-and copied page by page — press any key to advance, `q` to abort.
+Payloads larger than 3000 lines are copied as-is with a single warning
+showing the line count and size. No paging, no prompt.
 
 ## SSH dual-clipboard
 
@@ -39,81 +39,14 @@ Headless servers use OSC52 only.
   is not a TTY).
 - `TMUX` / `STY` — detected automatically for OSC52 passthrough.
 
-## Repeat guard
-
-    clipso run <script>
-
-Wraps the shell so its output lands in the clipboard. Each run is
-identified by a SHA256 of its body (shebang excluded); the hash is
-prepended to the clipboard payload as a one-line header:
-
-    [clipso]  hash=<sha256>  lines=<N>  size=<X> B
-
-If the script body is identical to the previous run, the command is NOT
-re-executed. The previous payload (hash + output) is copied to the
-clipboard, a dedicated repeat sound plays, and a short prompt appears:
-
-    repeat detected  identical to previous run
-    re-execute? [y/N]
-
-Default is `no`, so the clipboard keeps the previous run's payload. Answer
-`yes` to re-execute and overwrite the clipboard with the fresh output.
-Ctrl+C cancels (exit 130); Ctrl+D is `no`. The prompt only appears when
-stdin is a TTY -- scripts, cron and pipes keep the old behavior (replay
-and exit).
-
-### Recorded runs
-
-    clipso show <hash>       print the command and its recorded output
-    clipso send-payload <hash>  copy the recorded payload back to the clipboard
-
-Every run persists `history/<hash>.{cmd,out}` under `~/.cache/pty-run/`.
-`show` is how a very long command is identified after the fact: the hash
-travels in the clipboard; the command body stays on disk.
-
-`clipso history [N]` lists the N most recent runs (default 20), newest
-first:
-
-    <when>  <hash>  $ <first line of the command>
-
-### Retention
-
-`history/` is bounded by `CLIPSO_HISTORY_MAX` (default 200 entries; one
-entry = `<hash>.cmd` + `<hash>.out`). After every run the oldest entries
-past the limit are dropped. Set a different cap in
-`~/.config/clipso/config`:
-
-    CLIPSO_HISTORY_MAX=500
-
-Set it to `0` to disable pruning (unbounded history -- not recommended).
-
-### State
-
-`~/.cache/pty-run/` holds the guard state and history:
-
-- `last_cmd.sha256` -- hash of the last run
-- `last_cmd` -- last command body
-- `last_output` -- last normalized output (ANSI stripped, same bytes as clipboard)
-- `history/<hash>.{cmd,out}` -- per-run record, never touched by `reset`
+## Reset
 
     clipso reset
 
-Disarms the guard (drops last-run state), sweeps orphan temp files older
-than 5 minutes from `$TMPDIR`, and preserves `history/`.
-
-## Wrapper environment contract
-
-When clipso wraps a command with `clipso run <script>`, it exports two
-environment variables to the wrapped process:
-
-- `CLIPSO_ACTIVE=1` -- "you are being captured". Tools that would otherwise
-  attach a UI (e.g. `ut distribute` opening byobu panes) read this to pick
-  a mode that leaves the captured stream clean.
-- `UT_NO_ATTACH=1` -- narrower alias for the same intent: do not open any
-  interactive terminal UI. Any tool may honor it.
-
-Both are read-only hints. clipso never inspects which tool is running; it
-just announces that it owns the PTY.
+Sweeps orphan temp files older than 5 minutes from `$TMPDIR` and clears
+the play-confirm rotation counter. Safe to run at any time; running
+clipso in a parent shell keeps its own temp files (the 5-minute guard
+protects live runs).
 
 ## Confirmation sounds
 
@@ -168,17 +101,17 @@ symlink is resolved with `readlink -f` before locating the modules.
 
 ### Control-sequence stripping
 
-The pty that carries a `clipso run` payload emits two kinds of control
-bytes: SGR colors (that we want to keep for display) and terminal replies
-(OSC background color, CPR cursor reports) that the shell's terminal
-returns when probed. The two are handled separately:
+Terminal output carries two kinds of control bytes: SGR colors (that we
+want to keep for display) and terminal replies (OSC background color,
+CPR cursor reports) that the shell's terminal returns when probed. The
+two are handled separately:
 
 - `strip_display <file>` -- removes cursor/erase CSI, OSC replies and CPR
   reports, but **keeps SGR colors**. Used on the log before painting the
   numbered payload to the screen, so the display stays readable.
 - `strip_control <file>` -- calls `strip_display` and then removes SGR too.
-  Used on the payload that reaches the clipboard (`history/<hash>.out`,
-  `last_output`), so a paste has no ANSI bytes at all.
+  Used on the payload that reaches the clipboard, so a paste has no ANSI
+  bytes at all.
 
 Any new strip of terminal noise must decide which of these two callers it
 serves. Do not merge them -- a single function would either leave colors
@@ -188,13 +121,12 @@ in the clipboard or kill them on the screen.
 
 The regression suite runs on BATS-core and lives in `tests/`:
 
-    bash install.sh test
+    bash tests/run.sh
 
-BATS is bootstrapped automatically on first use: the installer clones
-`~/bats-core` and installs the binary under `~/.local`. The suite covers
-the repeat guard, the hash identifier (`show` / `send-payload`), reset
-behavior (state disarm, history preserved, orphan sweep) and display
-normalization (no `Script started` / `TERM` / `TTY` lines; header format).
+The suite covers the main copy flow (local, stdin, remote, --to,
+clipboard retry), reset behavior (orphan sweep, play-confirm counter),
+and play-confirm rotation. pty capture, history and the repeat guard
+live in the `pty` tool.
 
 ## Dependencies
 
@@ -203,5 +135,5 @@ abort the install -- clipso degrades gracefully):
 
 - `termux-clipboard-set` (Termux only) -- `pkg install termux-api`.
   Without it, clipboard falls back to OSC52.
-- `miau-dio` -- renders confirmation sounds and the repeat-guard sound.
-  Without it, the guard is silent (behavior unchanged, no audio feedback).
+- `miau-dio` -- renders confirmation sounds. Without it, clipso is
+  silent (behavior unchanged, no audio feedback).

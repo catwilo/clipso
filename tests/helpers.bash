@@ -25,9 +25,6 @@ FAKE_EOF
     cp -a "$BATS_TEST_DIRNAME/.." "$REPO"
     rm -rf "$REPO/.git"
     export CLIPSO="$REPO/clipso.sh"
-    export PTY_RUN="$REPO/lib/pty_run.sh"
-    export STATE="$XDG_CACHE_HOME/pty-run"
-    export HIST="$STATE/history"
 }
 
 write_script() {

@@ -12,8 +12,6 @@ usage:
   clipso -                           read stdin
   echo hello | clipso               read piped stdin
   clipso --paste / -P               paste from mesh clipboard cache
-  clipso show <hash>                show command + output for a recorded hash
-  clipso history [N]                list the N most recent recorded runs (default 20)
   clipso --to <alias>               one-shot send to remote clipboard
 
 remote target management:
@@ -28,6 +26,5 @@ config (in ~/.config/clipso/config):
 
 flags:
   --toggle-numbers   toggle line numbers on/off  -p <port>  SSH port
-  --repeat           internal: repeat-guard replay (used by pty_run.sh)
 USAGE
 }

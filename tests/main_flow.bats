@@ -28,7 +28,6 @@ setup() { setup_env; }
     run bash "$CLIPSO" --help
     [ "$status" -eq 0 ]
     [[ "$output" == *'clipso -- copy local files'* ]]
-    [[ "$output" == *'clipso show <hash>'* ]]
 }
 
 @test "clipso --paste with no cache: dies with actionable message" {
