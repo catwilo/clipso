@@ -104,25 +104,17 @@ FAKE
     [[ "$output" == *'failed to read remote file'* ]]
 }
 
-@test "clipso --to <alias> <file> sends the payload via nc to the alias port" {
-    # Fake nc: last two args are host and port. Read stdin, record it.
-    cat > "$BIN/nc" <<'FAKE'
+@test "clipso --to <alias> <file> sends the payload via nya clip send" {
+    cat > "$BIN/nya" <<'FAKE'
 #!/usr/bin/env bash
-host=""; port=""
-for a; do host="$port"; port="$a"; done
-printf '%s\n' "$host $port" >> "$NC_CALLS_FILE"
-cat >> "$NC_PAYLOAD_FILE"
+printf '%s\n' "$*" >> "$NYA_CALLS_FILE"
+cat >> "$NYA_PAYLOAD_FILE"
 FAKE
-    chmod +x "$BIN/nc"
-    cat > "$BIN/nina" << 'FAKE'
-#!/usr/bin/env bash
-printf 'db2 100.67.76.75 u 22 computador debian\n'
-FAKE
-    chmod +x "$BIN/nina"
-    export NC_CALLS_FILE="$BATS_TEST_TMPDIR/nc-calls"
-    export NC_PAYLOAD_FILE="$BATS_TEST_TMPDIR/nc-payload"
-    : > "$NC_CALLS_FILE"
-    : > "$NC_PAYLOAD_FILE"
+    chmod +x "$BIN/nya"
+    export NYA_CALLS_FILE="$BATS_TEST_TMPDIR/nya-calls"
+    export NYA_PAYLOAD_FILE="$BATS_TEST_TMPDIR/nya-payload"
+    : > "$NYA_CALLS_FILE"
+    : > "$NYA_PAYLOAD_FILE"
 
     src="$BATS_TEST_TMPDIR/to-src.txt"
     printf 'to-alias-payload-line\n' > "$src"
@@ -130,15 +122,15 @@ FAKE
     run bash "$CLIPSO" --to db2 "$src" </dev/null
     [ "$status" -eq 0 ]
 
-    # send_to_remotes forks nc in the background; poll briefly.
+    # send_to_remotes forks nya in the background; poll briefly.
     i=0
-    while [ $i -lt 30 ] && [ ! -s "$NC_CALLS_FILE" ]; do
+    while [ $i -lt 30 ] && [ ! -s "$NYA_CALLS_FILE" ]; do
         sleep 0.1
         i=$((i+1))
     done
 
-    [ "$(cat "$NC_CALLS_FILE")" = "100.67.76.75 9988" ]
-    grep -q 'to-alias-payload-line' "$NC_PAYLOAD_FILE"
+    [ "$(cat "$NYA_CALLS_FILE")" = "clip send db2" ]
+    grep -q 'to-alias-payload-line' "$NYA_PAYLOAD_FILE"
 }
 
 @test "termux clipboard failure: retries until the API answers" {
