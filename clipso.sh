@@ -61,12 +61,6 @@ case "${1:-}" in
             *) die "unknown target subcommand: $sub" ;;
         esac ;;
 
-    --set-to)
-        [ -n "${2:-}" ] || die "--set-to requires an alias"
-        warn "--set-to is deprecated -- use: clipso target set <alias>"
-        cfg_write CLIPSO_TO "$2"; cfg_write CLIPSO_ENABLED 1
-        ok "target set to: $2"; exit 0 ;;
-
     reset)
         printf '\033[?1049l\033[?25h'
         stty sane 2>/dev/null || true
@@ -215,21 +209,16 @@ node_alias="$(node_alias_local)"
 
 BD=$'\033[1;2m' DIM=$'\033[2m'
 
+if [ "${CLIPSO_STRIP_ANSI:-1}" = "1" ]; then
+    strip_control "$TMP"
+    BYTES="$(wc -c < "$TMP" | tr -d ' ')"
+fi
+do_copy "$BYTES"
 if [ -n "${CLIPSO_TO:-}" ]; then
-    if [ "${CLIPSO_STRIP_ANSI:-1}" = "1" ]; then
-        strip_control "$TMP"
-        BYTES="$(wc -c < "$TMP" | tr -d ' ')"
-    fi
-    do_copy "$BYTES"
     send_to_remotes
     remotes_rendered="$(remote_targets_rendered)"
     ok "${CYAN}[${node_alias}]${RESET} > [${remotes_rendered}]  --  ${BD}${src_label}${RESET}  --  ${DIM}${lines} lines - ${size}${RESET}"
 else
-    if [ "${CLIPSO_STRIP_ANSI:-1}" = "1" ]; then
-        strip_control "$TMP"
-        BYTES="$(wc -c < "$TMP" | tr -d ' ')"
-    fi
-    do_copy "$BYTES"
     ok "${CYAN}[${node_alias}]${RESET}  --  ${BD}${src_label}${RESET}  --  ${DIM}${lines} lines - ${size}${RESET}"
 fi
 if [ "$CLIPSO_REPEAT_MODE" = "1" ]; then
