@@ -95,15 +95,14 @@ input_read "$TARGET" "$TMP"
 BYTES="$(wc -c < "$TMP" | tr -d ' ')"
 CLIP_ENV="$(detect_env)"
 
-if [ "$(wc -l < "$TMP" | tr -d ' ')" -gt 3000 ]; then
-    warn "payload is large: $(wc -l < "$TMP" | tr -d ' ') lines, ${BYTES} bytes -- copied as-is"
-fi
-
 # Display + summary
 printf "\n"
 display_payload "$TMP" "$CLIPSO_NUMBERS"
 printf "\n"
 lines="$(wc -l < "$TMP" | tr -d ' ')"
+if [ "$lines" -gt 3000 ]; then
+    warn "payload is large: ${lines} lines, ${BYTES} bytes -- copied as-is"
+fi
 size="$(fmt_size "$BYTES")"
 if [ "${IS_STDIN:-false}" = "true" ] || [ -z "${TARGET:-}" ]; then
     src_label="stdin"
