@@ -19,14 +19,21 @@ _remote_clean() {
     LC_ALL=C sed 's/[^[:print:]\t]//g' "$1" > "$2"
 }
 
+# _remote_resolve <alias> -- IP of an active node from `nina status`; empty if unknown.
+_remote_resolve() {
+    nina status 2>/dev/null | awk -v a="$1" '$1==a {print $2; exit}' || true
+}
+
 send_to_remotes() {
     _should_send_remote || return 0
-    local to_alias snap port
+    local to_alias ip snap port
     port="$(remote_tcp_port)"
     for to_alias in $(printf '%s' "$CLIPSO_TO" | tr ',' ' '); do
+        ip="$(_remote_resolve "$to_alias")"
+        [ -n "$ip" ] || { warn "unknown or inactive node: $to_alias"; continue; }
         snap="$(mktemp "${TMPDIR:-/tmp}/clipso-snap.XXXXXX")"
-        _remote_clean "$TMP" "${snap}.clean" && mv "${snap}.clean" "$snap" || continue
-        ( nc -w5 "$to_alias" "$port" < "$snap" >/dev/null 2>&1; rm -f "$snap" ) &
+        _remote_clean "$TMP" "$snap.clean" && mv "$snap.clean" "$snap" || { rm -f "$snap" "$snap.clean"; continue; }
+        ( nc -w5 "$ip" "$port" < "$snap" >/dev/null 2>&1; rm -f "$snap" ) &
     done
     return 0
 }

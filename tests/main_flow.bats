@@ -114,6 +114,11 @@ printf '%s\n' "$host $port" >> "$NC_CALLS_FILE"
 cat >> "$NC_PAYLOAD_FILE"
 FAKE
     chmod +x "$BIN/nc"
+    cat > "$BIN/nina" << 'FAKE'
+#!/usr/bin/env bash
+printf 'db2 100.67.76.75 u 22 computador debian\n'
+FAKE
+    chmod +x "$BIN/nina"
     export NC_CALLS_FILE="$BATS_TEST_TMPDIR/nc-calls"
     export NC_PAYLOAD_FILE="$BATS_TEST_TMPDIR/nc-payload"
     : > "$NC_CALLS_FILE"
@@ -122,7 +127,7 @@ FAKE
     src="$BATS_TEST_TMPDIR/to-src.txt"
     printf 'to-alias-payload-line\n' > "$src"
 
-    run bash "$CLIPSO" --to remote.invalid "$src" </dev/null
+    run bash "$CLIPSO" --to db2 "$src" </dev/null
     [ "$status" -eq 0 ]
 
     # send_to_remotes forks nc in the background; poll briefly.
@@ -132,7 +137,7 @@ FAKE
         i=$((i+1))
     done
 
-    [ "$(cat "$NC_CALLS_FILE")" = "remote.invalid 9988" ]
+    [ "$(cat "$NC_CALLS_FILE")" = "100.67.76.75 9988" ]
     grep -q 'to-alias-payload-line' "$NC_PAYLOAD_FILE"
 }
 
