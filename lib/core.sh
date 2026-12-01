@@ -8,16 +8,16 @@ else
     RED='' YELLOW='' GREEN='' CYAN='' DIM='' RESET=''
 fi
 
-# _tty_path -- where display output goes: $CLIPSO_TTY_FILE when set
+# _tty_path <var> -- where display output goes: $CLIPSO_TTY_FILE when set
 # (test runners), /dev/tty when writable, stderr otherwise. Single source
 # of truth for every writer that needs to paint on the user's terminal.
 _tty_path() {
     if [ -n "${CLIPSO_TTY_FILE:-}" ]; then
-        printf '%s\n' "$CLIPSO_TTY_FILE"
+        printf -v "$1" '%s' "$CLIPSO_TTY_FILE"
     elif { true >/dev/tty; } 2>/dev/null; then
-        printf '%s\n' /dev/tty
+        printf -v "$1" '%s' /dev/tty
     else
-        printf '%s\n' /dev/stderr
+        printf -v "$1" '%s' /dev/stderr
     fi
 }
 
@@ -52,13 +52,13 @@ safe_timeout() {
 }
 
 fmt_size() {
-    local b="$1"
+    local dest="$1" b="$2"
     if   (( b < 1024 ));    then
-        printf '%d B' "$b"
+        printf -v "$dest" '%d B' "$b"
     elif (( b < 1048576 )); then
-        printf '%d.%d KB' $(( b / 1024 )) $(( (b % 1024) * 10 / 1024 ))
+        printf -v "$dest" '%d.%d KB' $(( b / 1024 )) $(( (b % 1024) * 10 / 1024 ))
     else
-        printf '%d.%02d MB' $(( b / 1048576 )) $(( (b % 1048576) * 100 / 1048576 ))
+        printf -v "$dest" '%d.%02d MB' $(( b / 1048576 )) $(( (b % 1048576) * 100 / 1048576 ))
     fi
 }
 
@@ -81,7 +81,7 @@ strip_control() {
 display_payload() {
     local src="$1" nums="${2:-1}"
     local tty
-    tty="$(_tty_path)"
+    _tty_path tty
     if [ "$nums" = "1" ]; then
         awk -v c="$CYAN" -v r="$RESET" '{printf "%s%4d%s  %s\n",c,NR,r,$0}' "$src" > "$tty"
     else
@@ -89,13 +89,13 @@ display_payload() {
     fi
 }
 
-# node_alias_local -- alias of this node, read from nina's offline cache.
+# node_alias_local <var> -- alias of this node, read from nina's offline cache.
 # Pure file read: no subprocess, no nina invocation. Prints "?" when the
 # cache is absent or empty so the header never lies about which node ran.
 node_alias_local() {
-    _nal_cfg="$HOME/.local/share/nina/state/node-config"
-    [ -f "$_nal_cfg" ] || { printf '?\n'; return 0; }
-    _nal_alias="$(cut -d'|' -f1 "$_nal_cfg" 2>/dev/null)"
-    [ -n "$_nal_alias" ] || { printf '?\n'; return 0; }
-    printf '%s\n' "$_nal_alias"
+    local config="$HOME/.local/share/nina/state/node-config" alias=
+    if [ -f "$config" ]; then
+        IFS='|' read -r alias _ < "$config" || true
+    fi
+    printf -v "$1" '%s' "${alias:-?}"
 }

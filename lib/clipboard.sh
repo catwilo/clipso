@@ -3,26 +3,37 @@
 # envs: termux | wayland | x11 | pbcopy | osc52
 # sets CLIP_ENV, CLIP_BACKEND. do_copy reads from $TMP.
 
+# _x11_display <var> sets the configured display or the first local X11 socket.
+_x11_display() {
+    local socket
+    if [ -n "${DISPLAY:-}" ]; then
+        printf -v "$1" '%s' "$DISPLAY"
+        return 0
+    fi
+    for socket in /tmp/.X11-unix/X*; do
+        [ -S "$socket" ] || continue
+        printf -v "$1" ':%s' "${socket##*/X}"
+        return 0
+    done
+    return 1
+}
+
 detect_env() {
+    local display
     if [ -n "${PREFIX:-}" ] && [ -d "${PREFIX}/bin" ]; then
         if has_cmd termux-clipboard-set; then
-            echo "termux"; return
+            CLIP_ENV=termux; return
         else
             warn "Termux detected but termux-api missing -- fix: pkg install termux-api"
-            echo "osc52"; return
+            CLIP_ENV=osc52; return
         fi
     fi
-    [ -n "${WAYLAND_DISPLAY:-}" ] && { echo "wayland"; return; }
-    [ -n "${DISPLAY:-}" ] && { echo "x11"; return; }
-    if has_cmd xclip; then
-        for _xs in /tmp/.X11-unix/X*; do
-            [ -S "$_xs" ] || continue
-            export DISPLAY=":${_xs##*/X}"
-            echo "x11"; return
-        done
+    [ -n "${WAYLAND_DISPLAY:-}" ] && { CLIP_ENV=wayland; return; }
+    if [ -n "${DISPLAY:-}" ] || { has_cmd xclip && _x11_display display; }; then
+        CLIP_ENV=x11; return
     fi
-    has_cmd pbcopy && { echo "pbcopy"; return; }
-    echo "osc52"
+    has_cmd pbcopy && { CLIP_ENV=pbcopy; return; }
+    CLIP_ENV=osc52
 }
 
 # termux_set_retry <file> -- send <file> to the Android clipboard; on
@@ -48,25 +59,40 @@ copy_termux() {
 }
 
 _copy_or_fallback() {
-    local label="$1" cmd="$2"
-    if safe_timeout 1s $cmd < "$TMP"; then
-        CLIP_BACKEND="$label"
-    else
-        if [ -z "${SSH_CONNECTION:-}${SSH_TTY:-}" ]; then
-            warn "${cmd%% *} failed -- falling back to OSC52"
-            copy_osc52
-        fi
+    local label="$1" limit="$2" status=0
+    shift 2
+    # Clipboard owners can fork and keep running after the launcher exits.
+    # Keep their output off the caller's pipes and replay startup diagnostics.
+    safe_timeout "$limit" "$@" < "$TMP" 3>"$TMPERR" 1>&3 2>&3 3>&- || status=$?
+    if [ -s "$TMPERR" ]; then
+        cat "$TMPERR" >&2
     fi
+    if [ "$status" -eq 0 ]; then
+        CLIP_BACKEND="$label"
+        return 0
+    fi
+    if [ "$status" -eq 124 ]; then
+        warn "$1 timed out after $limit -- falling back to OSC52"
+    else
+        warn "$1 failed (exit $status) -- falling back to OSC52"
+    fi
+    copy_osc52
 }
 
 copy_wayland() {
     require_cmd wl-copy
-    _copy_or_fallback "Wayland clipboard" "wl-copy"
+    _copy_or_fallback "Wayland clipboard" 5s wl-copy
 }
 
 copy_x11() {
     require_cmd xclip
-    _copy_or_fallback "X11 clipboard" "xclip -selection clipboard"
+    local display
+    if ! _x11_display display; then
+        warn "no X11 display found -- falling back to OSC52"
+        copy_osc52
+        return
+    fi
+    _copy_or_fallback "X11 clipboard" 3s xclip -display "$display" -selection clipboard
 }
 copy_pbcopy() {
     if safe_timeout 5s pbcopy < "$TMP" 2>/dev/null; then
@@ -81,16 +107,24 @@ copy_osc52() {
     if [ -n "${SSH_CONNECTION:-}${SSH_TTY:-}" ] && (( bytes > 20000 )); then
         CLIP_BACKEND="cache-only"; return 0
     fi
-    local encoded
+    local passthrough= tty encoded
+    if [ -n "${TMUX:-}" ]; then
+        passthrough="$(tmux show-options -gv allow-passthrough || true)"
+        case "$passthrough" in
+            on|all) ;;
+            *)
+                warn "OSC52 unavailable: tmux passthrough is disabled or inaccessible; use clipso --paste"
+                CLIP_BACKEND="cache-only"
+                return 0
+                ;;
+        esac
+    fi
     encoded="$(base64 -w0 < "$TMP" 2>/dev/null || base64 < "$TMP" | tr -d '\n')"
     if (( bytes > 1000000 )); then
         warn "large OSC52 payload (${bytes} bytes) -- some terminals may truncate"
     fi
-    local tty
     { true >/dev/tty; } 2>/dev/null && tty=/dev/tty || tty=/dev/stderr
-    if [ -n "${TMUX:-}" ]; then
-        _pt="$(tmux show-options -gv allow-passthrough 2>/dev/null || true)"
-        [ "$_pt" = "on" ] || { CLIP_BACKEND="OSC52-skipped"; return 0; }
+    if [ -n "$passthrough" ]; then
         printf '\033Ptmux;\033\033]52;c;%s\a\033\\' "$encoded" > "$tty"
     elif [ -n "${STY:-}" ]; then
         printf '\033P\033]52;c;%s\a\033\\' "$encoded" > "$tty"
@@ -118,23 +152,6 @@ do_copy() {
     local bytes="${1:-0}"
     _copy_backend "$bytes"
     local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/clipso"
-    mkdir -p "$cache_dir"
+    [ -d "$cache_dir" ] || mkdir -p "$cache_dir"
     cp "$TMP" "$cache_dir/last"
-}
-
-# platform_label -- human-readable platform for the OK summary line
-platform_label() {
-    if [ -r /etc/os-release ]; then
-        local id
-        id="$(sed -n 's/^ID=//p' /etc/os-release | tr -d '"' | head -n1)"
-        case "$id" in
-            debian|ubuntu|linuxmint|pop) printf '%s\n' "Debian"; return 0 ;;
-            arch|manjaro|endeavouros)     printf '%s\n' "Arch";   return 0 ;;
-        esac
-    fi
-    case "$(uname -s 2>/dev/null)" in
-        Darwin) printf '%s\n' "Mac"   ;;
-        Linux)  printf '%s\n' "Linux" ;;
-        *)      printf '%s\n' "local" ;;
-    esac
 }

@@ -4,7 +4,8 @@
 
 set -Eeuo pipefail
 
-CLIPSO_DIR="$(cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")" && pwd)"
+CLIPSO_DIR="$(realpath "${BASH_SOURCE[0]}")"
+CLIPSO_DIR="${CLIPSO_DIR%/*}"
 
 # ── guard ────────────────────────────────────────────────────────────────────
 if (( BASH_VERSINFO[0] < 3 )) || { (( BASH_VERSINFO[0] == 3 )) && (( BASH_VERSINFO[1] < 2 )); }; then
@@ -43,51 +44,49 @@ if [ "${1:-}" = "--to" ]; then
 fi
 
 TARGET="${1:-}"
-# ── nesting guard (pty-run -> clipso -> clipso) ─────────────────────────────
+TMP="$(mktemp "${TMPDIR:-/tmp}/clipso.XXXXXX")"
+TMPERR=
+trap 'rm -f "$TMP" "$TMPERR"' EXIT INT TERM
+TMPERR="$(mktemp "${TMPDIR:-/tmp}/clipso-err.XXXXXX")"
+
+# Nested invocations use the same temporary files and backend cleanup.
 if [ "${CLIPSO_NESTED:-0}" = "1" ]; then
-    TMP="$(mktemp "${TMPDIR:-/tmp}/clipso.XXXXXX")"
-    trap 'rm -f "$TMP"' EXIT INT TERM
     input_read "" "$TMP" 2>/dev/null || { cat > "$TMP"; }
-    CLIP_ENV="$(detect_env)"
-    do_copy "$(wc -c < "$TMP" | tr -d ' ')"
+    detect_env
+    BYTES="$(wc -c < "$TMP")"
+    do_copy "$BYTES"
     exit $?
 fi
 export CLIPSO_NESTED=1
-
-# ── tmp files ────────────────────────────────────────────────────────────────
-TMP="$(mktemp "${TMPDIR:-/tmp}/clipso.XXXXXX")"
-TMPERR="$(mktemp "${TMPDIR:-/tmp}/clipso-err.XXXXXX")"
-trap 'rm -f "$TMP" "$TMPERR"' EXIT INT TERM
 
 # -- main flow ---------------------------------------------------------------
 input_read "$TARGET" "$TMP"
 [ -s "$TMP" ] || printf "VOID" > "$TMP"
 
-BYTES="$(wc -c < "$TMP" | tr -d ' ')"
-CLIP_ENV="$(detect_env)"
+counts="$(wc -lc < "$TMP")"
+IFS=' ' read -r lines BYTES <<< "$counts"
+detect_env
 
 # Display + summary
 printf "\n"
 display_payload "$TMP" "$CLIPSO_NUMBERS"
 printf "\n"
-lines="$(wc -l < "$TMP" | tr -d ' ')"
 if [ "$lines" -gt 3000 ]; then
     warn "payload is large: ${lines} lines, ${BYTES} bytes -- copied as-is"
 fi
-size="$(fmt_size "$BYTES")"
+fmt_size size "$BYTES"
 if [ "${IS_STDIN:-false}" = "true" ] || [ -z "${TARGET:-}" ]; then
     src_label="stdin"
 else
     src_label="$(basename "$TARGET")"
 fi
-platform="$(platform_label)"
-node_alias="$(node_alias_local)"
+node_alias_local node_alias
 
 BD=$'\033[1;2m' DIM=$'\033[2m'
 
-if [ "${CLIPSO_STRIP_ANSI:-1}" = "1" ]; then
+if [ "${CLIPSO_STRIP_ANSI:-1}" = "1" ] && LC_ALL=C grep -q $'\033' "$TMP"; then
     strip_control "$TMP"
-    BYTES="$(wc -c < "$TMP" | tr -d ' ')"
+    BYTES="$(wc -c < "$TMP")"
 fi
 do_copy "$BYTES"
 if [ -n "${CLIPSO_TO:-}" ]; then
