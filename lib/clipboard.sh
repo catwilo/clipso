@@ -49,7 +49,7 @@ copy_termux() {
 
 _copy_or_fallback() {
     local label="$1" cmd="$2"
-    if safe_timeout 5s $cmd < "$TMP" 2>/dev/null; then
+    if safe_timeout 1s $cmd < "$TMP"; then
         CLIP_BACKEND="$label"
     else
         if [ -z "${SSH_CONNECTION:-}${SSH_TTY:-}" ]; then
@@ -77,7 +77,7 @@ copy_pbcopy() {
 }
 
 copy_osc52() {
-    local bytes="$1"
+    local bytes="${1:-$(wc -c < "$TMP")}"
     if [ -n "${SSH_CONNECTION:-}${SSH_TTY:-}" ] && (( bytes > 20000 )); then
         CLIP_BACKEND="cache-only"; return 0
     fi
