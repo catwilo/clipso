@@ -219,7 +219,7 @@ if [ "${BASH_SOURCE[0]:-$0}" = "$0" ]; then
         _pc_dir="$(cd "$(dirname "$_pc_self")" && pwd)"
         [ -f "$_pc_dir/lib/core.sh" ]      && source "$_pc_dir/lib/core.sh"
         [ -f "$_pc_dir/lib/clipboard.sh" ] && source "$_pc_dir/lib/clipboard.sh"
-        CLIP_ENV="$(detect_env 2>/dev/null || echo osc52)"
+        detect_env 2>/dev/null || CLIP_ENV=osc52
     fi
     _pc_arg="${1:-}"
     case "$_pc_arg" in
