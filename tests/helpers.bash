@@ -19,6 +19,17 @@ cat > "$CLIPBOARD_FILE"
 FAKE_EOF
     chmod +x "$BIN/termux-clipboard-set"
     export CLIPBOARD_FILE="$BATS_TEST_TMPDIR/clipboard"
+    export PLAY_CONFIRM_SOUNDS_DIR="$XDG_CONFIG_HOME/play-confirm/sounds"
+    export PLAY_CONFIRM_CALLS_FILE="$BATS_TEST_TMPDIR/play-confirm-calls"
+    cat > "$BIN/play-confirm.sh" <<'FAKE_EOF'
+_play_confirm() { printf 'played\n' >> "$PLAY_CONFIRM_CALLS_FILE"; }
+FAKE_EOF
+    cat > "$BIN/play-confirm" <<'FAKE_EOF'
+#!/usr/bin/env bash
+[ "${1:-}" = reset ] && rm -f "$PLAY_CONFIRM_SOUNDS_DIR/.last"
+FAKE_EOF
+    chmod +x "$BIN/play-confirm"
+    : > "$PLAY_CONFIRM_CALLS_FILE"
     export PATH="$BIN:$PATH"
 
     export REPO="$BATS_TEST_TMPDIR/repo"

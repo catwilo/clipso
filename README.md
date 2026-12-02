@@ -44,60 +44,21 @@ Headless servers use OSC52 only.
     clipso reset
 
 Sweeps orphan temp files older than 5 minutes from `$TMPDIR` and clears
-the play-confirm rotation counter. Safe to run at any time; running
-clipso in a parent shell keeps its own temp files (the 5-minute guard
-protects live runs).
+the counter through the standalone `play-confirm reset` command when it is
+installed. Safe to run at any time; running clipso in a parent shell keeps its
+own temp files (the 5-minute guard protects live runs).
 
 ## Confirmation sounds
 
-`play-confirm` plays the confirmation WAVs. Installed as a command
-(symlinked into `PATH`), it works with no arguments or with an explicit
-selector:
+Confirmation playback is provided by the separate `play-confirm` repo. When
+that command is installed, Clipso sources `play-confirm.sh` from `PATH` and
+calls `_play_confirm` after a successful copy. If it is missing, clipboard
+copy still works without sound. `clipso/install.sh` installs the neighboring
+`play-confirm` checkout when available. Its own `install.sh` adds the
+`play-confirm` command and `play-confirm.sh` source entry point to PATH.
 
-    play-confirm             play the next WAV in the rotation (1, 2, 3, ...)
-    play-confirm 2           play 2.wav directly, bypassing the rotation
-    play-confirm repeated    play specials/repeated.wav
-
-The rotation advances a counter stored in `.last` next to the WAVs. `N`
-and `name` invocations leave the counter untouched. Unknown selectors
-warn and exit 0 without playing anything. On non-Termux hosts it is a
-silent no-op. Every call runs in the background and never blocks the
-shell.
-
-### Player selection
-
-The player is not hardcoded; it is probed and cached.
-
-Order of preference: `play-audio` (Termux AudioTrack wrapper), `paplay`
-(PulseAudio client), `play` (SoX), `aplay` (ALSA), `mpv`. The chosen
-player is resolved once per environment change and stored in
-`${XDG_CACHE_HOME:-$HOME/.cache}/clipso/player`.
-
-"Usable" is not the same as "present on PATH". `paplay` exists on Termux
-but fails with "Connection refused" because the PulseAudio daemon does
-not expose a native socket to the unprivileged user; the probe for
-`paplay` runs `pactl info` first and rejects it if the daemon is not
-reachable. `play-audio` needs no probe: its only requirement is presence.
-
-Every attempt writes the player's own stdout/stderr to
-`${XDG_CACHE_HOME:-$HOME/.cache}/clipso/player.log`, truncated on each
-launch. The happy path leaves the terminal silent and the log empty. If
-no candidate is usable, `play-confirm` prints a per-candidate diagnosis
-(not present / present but unusable) and the log path, then returns 0.
-
-Resolution order for an argument `X`:
-
-    1. `X` matches `specials/...`  -> play specials/<X-without-prefix>
-    2. `X` exists as `X.wav`       -> play it (numeric path)
-    3. `X` exists as `specials/X.wav` -> play it (name path)
-    4. otherwise                   -> warn, exit 0, play nothing
-
-So a special named `2` is reachable as `play-confirm specials/2`, and a
-numerically-named selector without a matching WAV falls back to the
-specials directory instead of erroring.
-
-`CLIP_ENV` is autodetected when the command is invoked directly; the
-symlink is resolved with `readlink -f` before locating the modules.
+See the play-confirm repo for installation, WAV generation, audio player
+selection, diagnostics and direct CLI usage.
 
 ### Control-sequence stripping
 
@@ -123,10 +84,10 @@ The regression suite runs on BATS-core and lives in `tests/`:
 
     bash tests/run.sh
 
-The suite covers the main copy flow (local, stdin, remote, --to,
-clipboard retry), reset behavior (orphan sweep, play-confirm counter),
-and play-confirm rotation. pty capture, history and the repeat guard
-live in the `pty` tool.
+The suite covers the main copy flow, optional play-confirm integration,
+clipboard retry and reset delegation. Audio rotation and player behavior are
+tested in the play-confirm repo. pty capture, history and the repeat guard live
+in the `pty` tool.
 
 ## Dependencies
 
@@ -135,5 +96,5 @@ abort the install -- clipso degrades gracefully):
 
 - `termux-clipboard-set` (Termux only) -- `pkg install termux-api`.
   Without it, clipboard falls back to OSC52.
-- `miau-dio` -- renders confirmation sounds. Without it, clipso is
-  silent (behavior unchanged, no audio feedback).
+- `play-confirm` (optional) -- provides confirmation audio. Missing it never
+  prevents Clipso from copying to the clipboard.

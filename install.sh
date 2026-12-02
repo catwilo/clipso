@@ -6,10 +6,11 @@
 #
 # PHILOSOPHY (toolkit standard): SYMLINK into the repo, never copy. The
 # installed clipso is a symlink to clipso.sh; a `git pull` updates it with
-# no reinstall. Sounds (WAV) are generated into the clipso config dir by
-# sounds/generate.sh; they are not part of the repo.
+# no reinstall. Confirmation sounds are owned by the standalone play-confirm
+# repo and installed by its own installer.
 #
-# This installer only links and wires PATH. Tests live in tests/run.sh.
+# This installer links Clipso, installs play-confirm when checked out beside
+# it, and wires PATH. Tests live in tests/run.sh.
 
 set -Eeuo pipefail
 
@@ -33,11 +34,12 @@ else
 fi
 SCRIPT_DIR="$(cd "$(dirname "$_self")" && pwd -P)"
 CLIPSO_SH="$SCRIPT_DIR/clipso.sh"
-PLAY_CONFIRM="$SCRIPT_DIR/play-confirm.sh"
+TOOLS_DIR="$(dirname "$SCRIPT_DIR")"
+PLAY_CONFIRM_REPO="${PLAY_CONFIRM_REPO:-$TOOLS_DIR/play-confirm}"
+PLAY_CONFIRM_INSTALLER="$PLAY_CONFIRM_REPO/install.sh"
 
 [ -f "$CLIPSO_SH" ] || die "clipso.sh not found at $CLIPSO_SH"
-[ -f "$PLAY_CONFIRM" ] || die "play-confirm.sh not found at $PLAY_CONFIRM"
-chmod +x "$CLIPSO_SH" "$PLAY_CONFIRM"
+chmod +x "$CLIPSO_SH"
 
 # Dependency checks -- warn with an actionable command. Missing pieces never
 # abort the install: clipso degrades gracefully (OSC52, silent guard).
@@ -45,17 +47,21 @@ if [ -n "${PREFIX:-}" ] && ! command -v termux-clipboard-set >/dev/null 2>&1; th
     warn "termux-clipboard-set missing -- clipboard will fall back to OSC52 only"
     warn "  install it with:  pkg install termux-api"
 fi
-if ! command -v miau-dio >/dev/null 2>&1; then
-    warn "miau-dio missing -- confirmation sounds cannot render"
-    warn "  install it from the unix-toolkit-tools registry:  ut install miau-dio"
-fi
-
 if [ -n "${PREFIX:-}" ] && [ -d "${PREFIX}/bin" ]; then
     BINDIR="${PREFIX}/bin"
 elif [ -d "$HOME/.local/bin" ] || mkdir -p "$HOME/.local/bin" 2>/dev/null; then
     BINDIR="$HOME/.local/bin"
 else
     die "no writable bin dir found"
+fi
+
+# Install the standalone sound command when its neighboring checkout exists.
+# Clipso itself remains usable without it; the sound is simply omitted.
+if [ -f "$PLAY_CONFIRM_INSTALLER" ]; then
+    bash "$PLAY_CONFIRM_INSTALLER" || warn "play-confirm install failed -- clipboard still works without sounds"
+elif ! command -v play-confirm.sh >/dev/null 2>&1 && ! command -v play-confirm >/dev/null 2>&1; then
+    warn "play-confirm is not installed; clipboard still works without confirmation sounds"
+    warn "  install it with: ut install play-confirm, then bash play-confirm/install.sh"
 fi
 
 _link() {
@@ -65,23 +71,16 @@ _link() {
 }
 
 _link "$CLIPSO_SH" "$BINDIR/clipso"
-_link "$PLAY_CONFIRM" "$BINDIR/play-confirm"
-_link "$PLAY_CONFIRM" "$BINDIR/play-confirm.sh"
 
 # Clear stale copies in ~/.local/bin when BINDIR is elsewhere; a copy there
 # would shadow the link when ~/.local/bin precedes $PREFIX/bin in PATH.
 if [ "$BINDIR" != "$HOME/.local/bin" ] && [ -d "$HOME/.local/bin" ]; then
-    for _n in clipso play-confirm play-confirm.sh; do
+    for _n in clipso; do
         if [ -e "$HOME/.local/bin/$_n" ] && [ ! -L "$HOME/.local/bin/$_n" ]; then
             rm -f "$HOME/.local/bin/$_n"
             ok "removed stale copy $HOME/.local/bin/$_n"
         fi
     done
-fi
-
-# Generate confirmation sounds (idempotent; safe to re-run).
-if [ -f "$SCRIPT_DIR/sounds/generate.sh" ]; then
-    bash "$SCRIPT_DIR/sounds/generate.sh" || warn "sound generation reported issues"
 fi
 
 _BEG='# >>> clipso >>>'

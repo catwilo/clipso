@@ -12,10 +12,20 @@ setup() { setup_env; }
     [ "$status" -eq 0 ]
     [ -s "$CLIPBOARD_FILE" ]
     [[ "$(cat "$CLIPBOARD_FILE")" == *'local-file-line-1'* ]]
+    [ "$(cat "$PLAY_CONFIRM_CALLS_FILE")" = "played" ]
 
     run bash "$CLIPSO" --paste
     [ "$status" -eq 0 ]
     [[ "$output" == *'local-file-line-2'* ]]
+}
+
+@test "clipso still copies successfully when optional play-confirm is absent" {
+    rm -f "$BIN/play-confirm.sh" "$BIN/play-confirm"
+    src="$BATS_TEST_TMPDIR/no-sound.txt"
+    printf 'clipboard-without-sound\n' > "$src"
+    run bash "$CLIPSO" "$src" </dev/null
+    [ "$status" -eq 0 ]
+    [[ "$(cat "$CLIPBOARD_FILE")" == *'clipboard-without-sound'* ]]
 }
 
 @test "clipso -: reads from stdin and caches the content" {

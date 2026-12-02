@@ -32,7 +32,7 @@ setup() { setup_env; }
 }
 
 @test "reset clears the play-confirm rotation counter (.last)" {
-    sounds="$XDG_CONFIG_HOME/clipso/sounds"
+    sounds="$PLAY_CONFIRM_SOUNDS_DIR"
     mkdir -p "$sounds"
     printf '2\n' > "$sounds/.last"
     run bash "$CLIPSO" reset

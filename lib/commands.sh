@@ -31,7 +31,7 @@ cmd_reset() {
     printf '\033[?1049l\033[?25h'
     stty sane 2>/dev/null || true
     command -v tput >/dev/null 2>&1 && tput rmcup 2>/dev/null || true
-    rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/clipso/sounds/.last"
+    command -v play-confirm >/dev/null 2>&1 && play-confirm reset || true
     # Sweep orphan temp files from interrupted runs. Only files older than
     # 5 minutes are touched -- a live clipso run in a parent shell keeps its
     # own log for seconds, and must never be deleted from under it.

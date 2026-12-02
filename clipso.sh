@@ -22,9 +22,17 @@ source "$CLIPSO_DIR/lib/remote.sh"
 source "$CLIPSO_DIR/lib/usage.sh"
 source "$CLIPSO_DIR/lib/commands.sh"
 
-# play-confirm.sh — mandatory dependency (confirmation sound)
-[ -f "$CLIPSO_DIR/play-confirm.sh" ] || die "missing dependency: play-confirm.sh"
-source "$CLIPSO_DIR/play-confirm.sh"
+# play-confirm is a standalone optional dependency. Without it, clipboard
+# operations still work and simply skip the confirmation sound.
+PLAY_CONFIRM_SCRIPT="${PLAY_CONFIRM_SCRIPT:-}"
+if [ -z "$PLAY_CONFIRM_SCRIPT" ]; then
+    PLAY_CONFIRM_SCRIPT="$(command -v play-confirm.sh 2>/dev/null || command -v play-confirm 2>/dev/null || true)"
+fi
+if [ -n "$PLAY_CONFIRM_SCRIPT" ] && [ -f "$PLAY_CONFIRM_SCRIPT" ]; then
+    source "$PLAY_CONFIRM_SCRIPT"
+else
+    _play_confirm() { :; }
+fi
 
 # ── subcommands ──────────────────────────────────────────────────────────────
 case "${1:-}" in
